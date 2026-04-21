@@ -1,0 +1,256 @@
+// HanHoc backend — Prisma schema
+// Database: PostgreSQL 16
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// USERS
+// ---------------------------------------------------------------------------
+model User {
+  id                   String   @id @default(uuid()) @db.Uuid
+  email                String   @unique
+  passwordHash         String?  @map("password_hash")
+  displayName          String   @map("display_name")
+  avatarUrl            String?  @map("avatar_url")
+  hskLevel             Int      @default(1) @map("hsk_level")
+  totalXp              Int      @default(0) @map("total_xp")
+  currentStreak        Int      @default(0) @map("current_streak")
+  longestStreak        Int      @default(0) @map("longest_streak")
+  dailyGoalMinutes     Int      @default(20) @map("daily_goal_minutes")
+  tocflLevel           Int      @default(1) @map("tocfl_level")
+  characterPreference  String   @default("simplified") @map("character_preference")
+  notificationSettings Json     @default("{}") @map("notification_settings")
+  lastActiveAt         DateTime @default(now()) @map("last_active_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  srsCards             UserSrsCard[]
+  conversationSessions ConversationSession[]
+  pronunciationRecords PronunciationRecord[]
+  refreshTokens        RefreshToken[]
+  dailyActivities      DailyActivity[]
+  userAchievements     UserAchievement[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ---------------------------------------------------------------------------
+// VOCABULARY
+// ---------------------------------------------------------------------------
+model Vocabulary {
+  id               Int      @id @default(autoincrement())
+  hanzi            String   @unique
+  traditionalHanzi String?  @map("traditional_hanzi")
+  pinyin           String
+  meaningVi        String   @map("meaning_vi")
+  meaningEn        String?  @map("meaning_en")
+  hskLevel         Int      @map("hsk_level")
+  tocflLevel       Int?     @map("tocfl_level")
+  strokeOrderData  Json?    @map("stroke_order_data")
+  audioUrl         String?  @map("audio_url")
+  exampleSentences Json     @default("[]") @map("example_sentences")
+  frequencyRank    Int?     @map("frequency_rank")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  srsCards             UserSrsCard[]
+  pronunciationRecords PronunciationRecord[]
+
+  @@index([hskLevel])
+  @@index([frequencyRank])
+  @@map("vocabulary")
+}
+
+// ---------------------------------------------------------------------------
+// SRS
+// ---------------------------------------------------------------------------
+model UserSrsCard {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  vocabId        Int       @map("vocab_id")
+  deckType       String    @default("default") @map("deck_type")
+  easeFactor     Float     @default(2.5) @map("ease_factor")
+  intervalDays   Int       @default(0) @map("interval_days")
+  repetitions    Int       @default(0)
+  nextReviewAt   DateTime  @default(now()) @map("next_review_at")
+  lastReviewedAt DateTime? @map("last_reviewed_at")
+  lapses         Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocab Vocabulary @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabId])
+  @@index([userId, nextReviewAt])
+  @@map("user_srs_cards")
+}
+
+// ---------------------------------------------------------------------------
+// CONVERSATION
+// ---------------------------------------------------------------------------
+model Scenario {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  nameVi      String   @map("name_vi")
+  descVi      String   @map("desc_vi")
+  personaName String   @map("persona_name")
+  personaDesc String   @map("persona_desc")
+  minHsk      Int      @map("min_hsk")
+  maxHsk      Int      @map("max_hsk")
+  keywords    Json     @default("[]")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  sessions ConversationSession[]
+
+  @@map("scenarios")
+}
+
+model ConversationSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  scenarioId   Int       @map("scenario_id")
+  hskLevel     Int       @map("hsk_level")
+  messages     Json      @default("[]") // [{role, content, pinyin?, translation_vi?, corrections?, ts}]
+  errorSummary Json      @default("{}") @map("error_summary")
+  xpEarned     Int       @default(0) @map("xp_earned")
+  turnCount    Int       @default(0) @map("turn_count")
+  startedAt    DateTime  @default(now()) @map("started_at")
+  endedAt      DateTime? @map("ended_at")
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario Scenario @relation(fields: [scenarioId], references: [id])
+
+  @@index([userId, startedAt])
+  @@map("conversation_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// PRONUNCIATION
+// ---------------------------------------------------------------------------
+model PronunciationRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  vocabId        Int?     @map("vocab_id")
+  targetText     String   @map("target_text")
+  targetPinyin   String   @map("target_pinyin")
+  recognizedText String?  @map("recognized_text")
+  audioUrl       String?  @map("audio_url")
+  toneScore      Float    @map("tone_score")
+  initialScore   Float    @map("initial_score")
+  finalScore     Float    @map("final_score")
+  totalScore     Float    @map("total_score")
+  aiFeedback     Json     @map("ai_feedback")
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocab Vocabulary? @relation(fields: [vocabId], references: [id])
+
+  @@index([userId, recordedAt])
+  @@map("pronunciation_records")
+}
+
+// ---------------------------------------------------------------------------
+// ACTIVITY / GAMIFICATION
+// ---------------------------------------------------------------------------
+model DailyActivity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  date           DateTime @db.Date
+  minutesStudied Float    @default(0) @map("minutes_studied")
+  xpEarned       Int      @default(0) @map("xp_earned")
+  cardsReviewed  Int      @default(0) @map("cards_reviewed")
+  modulesTouched Json     @default("[]") @map("modules_touched")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([date])
+  @@map("daily_activities")
+}
+
+model Achievement {
+  id       Int     @id @default(autoincrement())
+  code     String  @unique
+  nameVi   String  @map("name_vi")
+  descVi   String  @map("desc_vi")
+  iconUrl  String? @map("icon_url")
+  xpReward Int     @default(0) @map("xp_reward")
+  criteria Json
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  achievementId Int      @map("achievement_id")
+  earnedAt      DateTime @default(now()) @map("earned_at")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+// ---------------------------------------------------------------------------
+// READING COMPREHENSION
+// ---------------------------------------------------------------------------
+model Article {
+  id          Int      @id @default(autoincrement())
+  titleVi     String   @map("title_vi")
+  content     String
+  translation String?
+  hskLevel    Int      @map("hsk_level")
+  tocflLevel  Int?     @map("tocfl_level")
+  topic       String
+  audioUrl    String?  @map("audio_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  quizzes Quiz[]
+
+  @@index([hskLevel])
+  @@index([topic])
+  @@map("articles")
+}
+
+model Quiz {
+  id            Int      @id @default(autoincrement())
+  articleId     Int      @map("article_id")
+  questionVi    String   @map("question_vi")
+  options       Json // e.g. ["A", "B", "C", "D"]
+  correctOption String   @map("correct_option") // value of the correct option
+  explanationVi String?  @map("explanation_vi")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  article Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+  @@map("quizzes")
+}

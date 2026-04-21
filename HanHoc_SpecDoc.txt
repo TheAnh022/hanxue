@@ -1,0 +1,429 @@
+漢學
+HanHoc
+App Học Tiếng Trung Cá Nhân Hóa cho Người Việt
+
+Product Specification Document
+Version 1.0  |  2025
+Platform
+Android
+Frontend
+Kotlin + Jetpack Compose
+Backend
+Node.js + Express
+AI
+Claude API
+
+1. Tổng Quan Dự Án
+1.1 Giới Thiệu
+HanHoc (漢學) là ứng dụng học tiếng Trung Mandarin trên Android, được tối ưu hóa đặc biệt cho người học Việt Nam. App kết hợp phương pháp spaced repetition (SRS), luyện viết chữ Hán bằng tay, hội thoại AI realtime, và hệ thống gamification để tạo trải nghiệm học hiệu quả và thú vị.
+
+1.2 Mục Tiêu Sản Phẩm
+Giúp người học đạt trình độ HSK 3 hoặc TOCFL Band A (Level 2) sau 6 tháng sử dụng đều đặn (30 phút/ngày)
+Tỷ lệ giữ chân người dùng (Day 30 retention) đạt >= 40%
+Điểm phát âm trung bình của người dùng cải thiện >= 25% sau 3 tháng
+MAU (Monthly Active Users) đạt 50,000 trong năm đầu tiên
+
+1.3 Phạm Vi (Scope)
+TRONG PHẠM VI (In Scope)
+NGOÀI PHẠM VI (Out of Scope)
+Android native app (Kotlin)
+iOS version (Phase 2)
+Tiếng Trung Phổ Thông (Mandarin)
+Tiếng Quảng Đông, Phúc Kiến
+Chữ Giản Thể & Phồn Thể (Simplified & Traditional)
+Học từ vựng HSK 1-6 & TOCFL 1-6
+Luyện thi HSK/TOCFL chính thức
+Hội thoại AI bằng văn bản
+Voice call AI realtime
+Offline mode (từ vựng, flashcard)
+Livestream / cộng đồng
+
+1.4 Người Dùng Mục Tiêu
+Sinh viên, người đi làm Việt Nam từ 18-35 tuổi muốn học tiếng Trung
+Người cần tiếng Trung cho công việc (thương mại, xuất nhập khẩu, du lịch)
+Học sinh cấp 3 chuẩn bị thi vào đại học có môn tiếng Trung
+Người đã có nền tảng muốn ôn luyện thêm
+
+2. Tính Năng Chi Tiết
+2.1 Module Từ Vựng (Flashcard + SRS)
+Hệ thống học từ vựng dựa trên thuật toán SM-2 (SuperMemo 2) kết hợp với Leitner Box. Người dùng học từ mới, ôn tập đúng thời điểm trước khi quên.
+
+Yêu cầu chức năng:
+Bộ từ điển 10,000+ từ HSK 1-6 và TOCFL với chữ Giản thể, Phồn thể, phiên âm Pinyin, nghĩa tiếng Việt, ví dụ câu
+Flashcard hiển thị: Hán tự, Pinyin, nghĩa Việt, âm thanh TTS
+4 chế độ kiểm tra: nhận diện, ghép cặp, điền khuyết, viết lại
+Thuật toán SRS tự động lên lịch ôn tập (next review: 1, 3, 7, 14, 30 ngày)
+Người dùng đánh giá độ khó (Again / Hard / Good / Easy) sau mỗi thẻ
+Thống kê: số từ đã học, đang ôn, đã nhớ thuộc (pie chart)
+Offline mode: đồng bộ khi có mạng, học được khi mất kết nối
+
+2.2 Module Luyện Viết Chữ Hán
+Người dùng viết chữ tay trực tiếp trên màn hình. Hệ thống nhận diện và chấm điểm dựa trên stroke order và hình dạng nét bút.
+
+Yêu cầu chức năng:
+Canvas vẽ tay với Canvas API của Kotlin (độ nhạy cảm ứng >= 60fps)
+Hiển thị stroke order animation từng bước trước khi người dùng viết
+Chấm điểm theo: thứ tự nét (40%), hướng nét (30%), hình dạng tổng thể (30%)
+Gợi ý sửa lỗi bằng overlay màu đỏ khi nét sai
+3 chế độ: xem mẫu, tập theo (có grid), tự viết (trống)
+Lưu lịch sử các lần viết để so sánh tiến bộ
+Hỗ trợ 3,500 chữ Hán thông dụng (HSK 1-4 + mở rộng)
+
+2.3 Module Luyện Phát Âm
+Người dùng ghi âm và nhận phản hồi từ AI về độ chính xác của thanh điệu và âm tiết.
+
+Yêu cầu chức năng:
+Ghi âm từ/câu qua microphone, tối đa 10 giây mỗi lần
+AI phân tích và chấm điểm: thanh điệu (50%), âm đầu (30%), vần (20%)
+Hiển thị pitch contour (đồ thị cao độ) so sánh giọng người học vs. native
+Phản hồi cụ thể: 'Thanh 2 của ban cần lên cao hơn ở cuối'
+TTS chuẩn Bắc Kinh làm mẫu, có thể tua đoạn
+Luyện theo danh sách: thanh điệu riêng lẻ, minimal pairs, câu hoàn chỉnh
+
+2.4 Module Hội Thoại AI
+Người dùng chat với AI (Claude) trong các tình huống thực tế bằng tiếng Trung. AI đóng vai nhân vật, sửa lỗi ngay trong cuộc trò chuyện.
+
+Yêu cầu chức năng:
+10+ kịch bản hội thoại: mua sắm, ăn uống, hỏi đường, phỏng vấn, du lịch...
+AI tự động điều chỉnh độ khó theo cấp độ người dùng (HSK 1-6 / TOCFL 1-6)
+Sửa lỗi ngữ pháp inline: gạch chân lỗi, giải thích ngắn gọn bằng tiếng Việt
+Gợi ý cách nói tự nhiên hơn khi người dùng dùng cấu trúc không tự nhiên
+Tóm tắt lỗi sau mỗi cuộc hội thoại, lưu vào 'nhật ký lỗi' cá nhân
+Lịch sử chat được lưu và có thể xem lại
+
+2.5 Module Đọc Hiểu
+Yêu cầu chức năng:
+Thư viện bài đọc phân theo cấp độ HSK và chủ đề (văn hóa, tin tức, truyện ngắn)
+Bấm vào từ để xem nghĩa, phát âm, và thêm vào flashcard ngay lập tức
+Tô màu từ theo cấp độ HSK để người học biết từ nào quen/lạ
+Câu hỏi trắc nghiệm sau bài đọc, giải thích đáp án
+Audio bài đọc do native speaker đọc (không dùng TTS)
+
+2.6 Gamification
+Yêu cầu chức năng:
+Daily streak: chuỗi ngày học liên tiếp, thông báo nhắc nhở khi sắp mất streak
+XP system: kiếm điểm từ mỗi hoạt động, lên level (Beginner -> HSK Master)
+Huy hiệu thành tích: 'Viết 100 chữ Hán', '7 ngày liên tiếp', 'HSK 3 Vocabulary'...
+Weekly leaderboard: top 10 người học trong cùng nhóm trình độ
+Thử thách hàng tuần: hoàn thành để nhận phần thưởng XP bonus
+
+3. Kiến Trúc Kỹ Thuật
+3.1 Tổng Quan Kiến Trúc
+Hệ thống theo mô hình Client-Server với Android client giao tiếp RESTful API. Backend Node.js đóng vai trò orchestrator, gọi các third-party services (Claude API, TTS, Storage).
+
+3.2 Android App (Kotlin)
+Thành phần
+Chi tiết
+UI Framework
+Jetpack Compose - declarative UI, Material 3 Design System
+Architecture
+MVVM + Clean Architecture (Domain / Data / Presentation layers)
+Navigation
+Jetpack Navigation Component với bottom nav + nested graphs
+Local DB
+Room Database - lưu từ vựng, tiến trình SRS, lịch sử chat offline
+Network
+Retrofit 2 + OkHttp3 + Kotlin Coroutines / Flow
+DI
+Hilt (Dependency Injection)
+Canvas/Draw
+Android Canvas API cho module viết chữ Hán
+Audio
+MediaRecorder (ghi âm) + ExoPlayer (phát audio)
+Auth
+Firebase Authentication (Google, email/password)
+Notification
+FCM (Firebase Cloud Messaging) cho daily streak reminder
+
+3.3 Backend (Node.js)
+Thành phần
+Chi tiết
+Runtime
+Node.js 20 LTS + TypeScript
+Framework
+Express.js 5 với middleware pipeline
+Database
+PostgreSQL 16 - user data, từ điển, lịch sử học tập
+Cache
+Redis 7 - session, leaderboard (Sorted Set), rate limiting
+ORM
+Prisma ORM với migrations
+Auth
+JWT (access token 15 phút + refresh token 30 ngày)
+File Storage
+AWS S3 - audio recordings, user avatars
+Queue
+Bull Queue (Redis-backed) - xử lý audio phân tích async
+API Docs
+Swagger / OpenAPI 3.0 tự động generate
+Logging
+Winston + Morgan, structured JSON logs
+
+3.4 Third-party Services
+Service
+Provider
+Mục đích sử dụng
+AI Conversation
+Anthropic Claude API
+Hội thoại, sửa ngữ pháp, gợi ý học tập
+Speech-to-Text
+Google Cloud Speech API
+Phân tích phát âm người dùng
+Text-to-Speech
+Google Cloud TTS
+Phát âm chuẩn Phổ Thông cho flashcard
+Push Notification
+Firebase Cloud Messaging
+Daily streak, thử thách tuần
+Authentication
+Firebase Auth
+OAuth Google, quản lý session
+Monitoring
+Sentry
+Error tracking mobile + backend
+Analytics
+Mixpanel
+User behavior, funnel analysis
+
+3.5 Database Schema (Chính)
+Bảng users
+id (UUID PK), email, display_name, avatar_url
+hsk_level (1-6), total_xp, current_streak, longest_streak
+created_at, last_active_at, notification_settings (JSONB)
+
+Bảng vocabulary
+id (INT PK), hanzi, traditional_hanzi, pinyin, meaning_vi, meaning_en, hsk_level, tocfl_level
+stroke_order_data (JSONB), audio_url, example_sentences (JSONB)
+frequency_rank, created_at
+
+Bảng user_srs_cards
+id, user_id (FK), vocab_id (FK), deck_type
+ease_factor, interval_days, next_review_at, repetitions
+last_reviewed_at, created_at
+
+Bảng conversation_sessions
+id (UUID), user_id (FK), scenario_id, started_at, ended_at
+messages (JSONB array), error_summary (JSONB), xp_earned
+
+Bảng pronunciation_records
+id, user_id (FK), vocab_id (FK), audio_url
+tone_score, initial_score, final_score, total_score, ai_feedback
+recorded_at
+
+4. API Design
+4.1 Base URL & Authentication
+Base URL: https://api.hanhoc.app/v1
+Authentication: Bearer JWT token trong header Authorization.
+Rate Limiting: 100 requests/phút/user cho endpoints thông thường; 20/phút cho AI endpoints.
+
+4.2 Các Endpoint Chính
+Method
+Endpoint
+Auth
+Mô tả
+POST
+/auth/register
+None
+Đăng ký tài khoản mới
+POST
+/auth/login
+None
+Đăng nhập, trả JWT
+POST
+/auth/refresh
+Refresh Token
+Làm mới access token
+GET
+/vocabulary?hsk=1&page=1
+Required
+Lấy danh sách từ vựng theo cấp
+GET
+/vocabulary/:id
+Required
+Chi tiết một từ vựng
+GET
+/srs/due
+Required
+Lấy thẻ cần ôn tập hôm nay
+POST
+/srs/review
+Required
+Ghi kết quả ôn tập (ease: 1-4)
+POST
+/conversation/start
+Required
+Bắt đầu session hội thoại AI
+POST
+/conversation/:id/message
+Required
+Gửi tin nhắn trong session
+POST
+/conversation/:id/end
+Required
+Kết thúc, lấy summary + XP
+POST
+/pronunciation/analyze
+Required
+Upload audio, nhận điểm
+GET
+/user/progress
+Required
+Tổng quan tiến trình học tập
+GET
+/leaderboard/weekly
+Required
+Bảng xếp hạng tuần
+
+4.3 Ví Dụ Request / Response
+POST /conversation/:id/message
+Request body:
+  { "content": "我想买一件红色的衬衫", "timestamp": "2025-01-15T10:30:00Z" }
+
+Response 200 OK:
+  {
+    "reply": "好的！您想要什么尺码？我们有S、M、L和XL。",
+    "corrections": [
+      { "original": "我想买", "suggestion": "我想买一件", "note": "Dùng lượng từ 件 cho áo" }
+    ],
+    "xp_earned": 5,
+    "new_vocabulary": ["衬衫", "红色"]
+  }
+
+5. UX Flow & Màn Hình Chính
+5.1 Onboarding Flow
+Màn hình chào: logo, tagline, nút 'Bắt đầu học'
+Đăng nhập / đăng ký (Google OAuth hoặc email)
+Placement test: 20 câu hỏi xác định trình độ hiện tại (bỏ qua được)
+Chọn mục tiêu: 10/20/30 phút mỗi ngày
+Thiết lập nhắc nhở hàng ngày (giờ, ngày)
+Màn hình 'Sẵn sàng!' -> vào Home
+
+5.2 Cấu Trúc Navigation
+Bottom Navigation Bar: Home | Learn | Practice | Progress | Profile
+Home: daily goal progress, streak, modules gợi ý theo AI
+Learn: từ vựng (HSK filter), bài đọc, lịch ôn tập
+Practice: viết chữ, phát âm, hội thoại AI
+Progress: biểu đồ tiến trình, thống kê, huy hiệu
+Profile: cài đặt, thành tích, bảng xếp hạng
+
+5.3 Yêu Cầu UI/UX
+Hỗ trợ Dark Mode / Light Mode theo system
+Font chữ Hán: Noto Sans SC (Google Fonts) - hiển thị đẹp trên Android
+Màu sắc chính: Deep Blue (#1565C0), Accent Red (#E53935) - màu truyền thống TQ
+Animation: Lottie cho streak celebration, level up, huy hiệu mới
+Haptic feedback khi viết chữ đúng/sai nét
+Accessibility: min touch target 48dp, hỗ trợ TalkBack, contrast ratio >= 4.5:1
+
+6. Yêu Cầu Phi Chức Năng (NFR)
+6.1 Hiệu Năng
+Chỉ số
+Mục tiêu
+Cold start time (app khởi động)
+< 2 giây trên thiết bị mid-range
+API response time (P95)
+< 300ms cho CRUD thông thường
+AI response time (P95)
+< 3 giây cho hội thoại (streaming)
+Pronunciation analysis
+< 5 giây (upload + xử lý + trả kết quả)
+Canvas rendering (viết chữ)
+>= 60fps, latency < 16ms
+Offline mode
+100% tính năng từ vựng + flashcard offline
+App size (APK)
+< 50MB (tài nguyên tải thêm on-demand)
+
+6.2 Bảo Mật
+HTTPS/TLS 1.3 cho tất cả API calls
+Password hashing: bcrypt với salt rounds = 12
+JWT secret rotation mỗi 90 ngày
+Input validation và sanitization toàn bộ server-side
+Audio recordings mã hóa AES-256 khi lưu trên S3
+GDPR compliance: người dùng có thể xóa toàn bộ dữ liệu cá nhân
+Rate limiting chống brute force login (5 lần/phút)
+
+6.3 Khả Năng Mở Rộng (Scalability)
+Backend stateless, horizontal scaling với AWS ECS / Kubernetes
+Database: read replicas cho queries nặng (leaderboard, thống kê)
+Redis cluster cho cache và session store
+CDN (CloudFront) cho audio files và assets tĩnh
+Target: 10,000 concurrent users không degradation
+
+7. Roadmap Phát Triển
+Giai đoạn
+Thời gian
+Tính năng
+Mục tiêu
+Phase 1 - MVP
+Tháng 1-3
+Từ vựng SRS, Flashcard, Auth, Profile cơ bản
+500 beta users, validate core loop
+Phase 2 - Core
+Tháng 4-6
+Viết chữ Hán, Phát âm, Bài đọc, Gamification
+5,000 users, Day 7 retention > 50%
+Phase 3 - AI
+Tháng 7-9
+Hội thoại AI, Sửa lỗi thông minh, Gợi ý cá nhân hóa
+20,000 users, monetization launch
+Phase 4 - Scale
+Tháng 10-12
+iOS port, Tính năng xã hội, Luyện thi HSK, API mở
+50,000 MAU, $10k MRR
+
+8. Monetization
+8.1 Mô Hình Freemium
+Free
+Pro (99k VND/tháng)
+Family (199k VND/tháng)
+HSK 1-2 từ vựng
+HSK 1-6 toàn bộ
+Pro cho 5 tài khoản
+10 thẻ ôn tập/ngày
+Ôn tập không giới hạn
+Bảng xếp hạng gia đình
+3 buổi hội thoại AI/tuần
+Hội thoại AI không giới hạn
+Tất cả tính năng Pro
+Quảng cáo
+Không quảng cáo
+Không quảng cáo
+Thống kê cơ bản
+Analytics chi tiết + export
+Dashboard gia đình
+
+9. Rủi Ro & Giảm Thiểu
+Mức độ
+Rủi ro
+Xác suất
+Giảm thiểu
+HIGH
+Chi phí Claude API vượt dự toán khi scale
+Cao
+Rate limit per user, cache phản hồi tương tự, prompt caching
+HIGH
+Độ chính xác nhận diện viết chữ thấp
+Trung bình
+Kết hợp rule-based + ML, A/B test ngưỡng điểm
+MEDIUM
+Người dùng bỏ app sau tuần đầu
+Cao
+Onboarding tối ưu, streak mechanics, push reminder thông minh
+MEDIUM
+Cạnh tranh từ HelloChinese, Duolingo
+Cao
+Tập trung người Việt, giải thích bằng tiếng Việt là USP
+LOW
+Downtime dịch vụ AI bên thứ ba
+Thấp
+Fallback mode: pattern-based response khi AI lỗi
+
+10. Open Questions
+Q: Đã chốt hỗ trợ cả chữ Giản thể và Phồn thể (TOCFL). Cần quyết định người dùng có được phép chuyển đổi giữa hai loại chữ trong lúc học hay bắt buộc phải chọn 1 từ đầu?
+Q: Mô hình AI nào tối ưu nhất giữa chi phí và chất lượng cho hội thoại? Cần benchmark Claude vs GPT-4o.
+Q: Thuật toán chấm điểm viết chữ Hán: dùng ML model tự train hay third-party SDK (Hanwrite, WritingAnalyzer)?
+Q: Offline-first architecture có cần sync conflict resolution phức tạp không (khi dùng nhiều thiết bị)?
+Q: Có ưu tiên thiết kế cho học sinh phổ thông (cần phê duyệt phụ huynh) trong giai đoạn 1 không?
+
+
+HanHoc Spec v1.0  |  Confidential  |  2025

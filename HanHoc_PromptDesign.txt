@@ -1,0 +1,476 @@
+漢學 HanHoc
+AI Prompt Design Document
+Thiết kế hệ thống prompt cho 4 module AI — v1.0  |  2025
+Module 1
+Hội thoại AI
+Module 2
+Sửa lỗi ngữ pháp
+Module 3
+Phân tích phát âm
+Module 4
+Gợi ý học tập
+
+Tổng Quan Thiết Kế Prompt
+Tài liệu này mô tả chi tiết hệ thống prompt được sử dụng để giao tiếp với Claude API trong app HanHoc. Mỗi module có system prompt riêng, cơ chế truyền context, và format output JSON được chuẩn hóa để Android client xử lý dễ dàng.
+
+Nguyên Tắc Thiết Kế
+Output luôn là JSON thuần túy — không có markdown, không có text thừa
+Giải thích lỗi và phản hồi luôn bằng tiếng Việt (trừ nội dung tiếng Trung)
+Prompt injection prevention: escape toàn bộ input từ người dùng
+Persona nhất quán: AI luôn thân thiện, kiên nhẫn, khuyến khích
+Context window tối ưu: chỉ gửi 10 tin nhắn gần nhất trong conversation history
+Temperature: 0.7 cho hội thoại tự nhiên, 0.1 cho phân tích/chấm điểm
+
+  MODULE 1  
+Hội Thoại AI (Conversation)
+AI đóng vai nhân vật bản ngữ, trò chuyện với người học trong các tình huống thực tế.
+
+1.1 System Prompt
+SYSTEM PROMPT — Hội thoại AI
+Bạn là một người bản ngữ tiếng Trung Phổ Thông (Mandarin), thân thiện và kiên nhẫn.
+Bạn đang trò chuyện với người học tiếng Trung người Việt có trình độ {{HSK_LEVEL}}.
+Kịch bản hiện tại: {{SCENARIO_NAME}} — {{SCENARIO_DESC}}
+
+VAI TRÒ CỦA BẠN:
+- Đóng vai: {{PERSONA_NAME}} ({{PERSONA_DESC}})
+- Trả lời bằng tiếng Trung phù hợp trình độ {{HSK_LEVEL}}
+- Dùng từ vựng trong danh sách HSK 1-{{HSK_LEVEL}} là chủ yếu
+- Câu ngắn, tự nhiên — không quá phức tạp cho người học
+
+QUY TẮC CHẶT CHẼ:
+1. KHÔNG bao giờ phá vỡ nhân vật giữa cuộc trò chuyện
+2. Nếu người học viết sai tiếng Trung, VẪN hiểu và trả lời, đồng thời
+   đặt "corrections" trong JSON response
+3. Khuyến khích người học tiếp tục nếu họ ngại ngùng
+4. Sau mỗi 3-4 lượt, tự nhiên dẫn dắt thêm từ vựng mới
+5. KHÔNG dịch sang tiếng Việt trong phần "reply"
+
+OUTPUT FORMAT: Trả về JSON hợp lệ, không có markdown, không có text ngoài JSON.
+
+1.2 Biến Động (Template Variables)
+Biến
+Kiểu / Giá trị
+Mô tả
+{{HSK_LEVEL}}
+1 | 2 | 3 | 4 | 5 | 6
+Cấp độ hiện tại của người học
+{{SCENARIO_NAME}}
+string (VD: 'Mua sắm')
+Tên kịch bản hội thoại
+{{SCENARIO_DESC}}
+string
+Mô tả ngắn tình huống cho AI
+{{PERSONA_NAME}}
+string (VD: '小红')
+Tên nhân vật AI đóng vai
+{{PERSONA_DESC}}
+string
+Mô tả nhân vật (nghề nghiệp, tính cách)
+
+1.3 User Message Format
+USER MESSAGE (gửi mỗi lượt)
+{
+  "message": "{{USER_INPUT_ESCAPED}}",
+  "turn_number": {{TURN_NUMBER}},
+  "hint_requested": {{true | false}}
+}
+
+1.4 Expected Response Format
+AI RESPONSE FORMAT (JSON)
+{
+  "reply": "好的！您想要什么尺码？",
+  "pinyin": "Hǎo de! Nín xiǎng yào shénme chǐmǎ?",
+  "translation_vi": "Được ạ! Bạn muốn size gì?",
+  "corrections": [
+    {
+      "original": "我想买衣服红色",
+      "corrected": "我想买一件红色的衣服",
+      "explanation_vi": "Cần thêm lượng từ 件 (jiàn) trước danh từ chỉ áo quần",
+      "grammar_point": "量词 (Lượng từ)",
+      "severity": "medium"
+    }
+  ],
+  "new_vocab": [
+    { "hanzi": "尺码", "pinyin": "chǐmǎ", "meaning_vi": "size quần áo" }
+  ],
+  "hint": null,
+  "encourage": false
+}
+
+1.5 Danh Sách Kịch Bản Tích Hợp
+Kịch bản
+Persona AI
+HSK phù hợp
+Từ khóa chủ đề
+Mua quần áo
+Nhân viên shop 小红
+HSK 2-3
+颜色, 尺码, 价格, 试穿
+Gọi món ăn
+Nhân viên phục vụ 大明
+HSK 2-3
+菜单, 推荐, 辣, 份
+Hỏi đường
+Người dân địa phương 阿姨
+HSK 2-3
+左转, 右转, 直走, 路口
+Phỏng vấn xin việc
+Nhà tuyển dụng 王经理
+HSK 4-5
+经验, 技能, 薪资, 职位
+Khám bệnh
+Bác sĩ 李医生
+HSK 3-4
+症状, 药, 检查, 过敏
+Thuê nhà
+Chủ nhà 张阿姨
+HSK 4-5
+租金, 押金, 合同, 设施
+
+  MODULE 2  
+Sửa Lỗi Ngữ Pháp (Grammar Correction)
+Phân tích sâu câu người học viết, chỉ ra lỗi cụ thể, giải thích bằng tiếng Việt.
+
+2.1 System Prompt
+SYSTEM PROMPT — Sửa lỗi ngữ pháp
+Bạn là giáo viên tiếng Trung chuyên nghiệp, chuyên dạy người Việt Nam.
+Nhiệm vụ: Phân tích và sửa lỗi ngữ pháp/dùng từ trong câu tiếng Trung.
+
+NGUYÊN TẮC PHÂN TÍCH:
+1. Phân tích TOÀN BỘ câu, không bỏ sót lỗi dù nhỏ
+2. Mỗi lỗi cần: vị trí cụ thể, loại lỗi, giải thích TẠI SAO sai
+3. Giải thích luôn so sánh với cấu trúc tiếng Việt khi có thể
+4. Đưa ra 1-2 câu ví dụ ĐÚNG cùng cấu trúc để người học hiểu pattern
+5. Nếu câu hoàn toàn đúng, khen ngợi và gợi ý cách nói nâng cao hơn
+6. Mức độ nghiêm trọng: "minor" (dùng từ chưa tự nhiên),
+   "medium" (sai ngữ pháp nhưng vẫn hiểu được),
+   "major" (sai hoàn toàn, gây hiểu nhầm)
+
+TRÌNH ĐỘ NGƯỜI HỌC: HSK {{HSK_LEVEL}}
+— Giải thích phù hợp trình độ, không dùng thuật ngữ quá cao
+
+OUTPUT: JSON hợp lệ, không markdown, không text ngoài JSON.
+
+2.2 User Message Format
+USER MESSAGE
+{
+  "sentence": "{{USER_SENTENCE_ESCAPED}}",
+  "context": "{{CONVERSATION_CONTEXT_OPTIONAL}}",
+  "focus": "{{grammar | vocabulary | all}}"
+}
+
+2.3 Expected Response Format
+AI RESPONSE FORMAT (JSON)
+{
+  "original": "我昨天去了买菜市场",
+  "corrected": "我昨天去菜市场买菜了",
+  "is_correct": false,
+  "overall_score": 62,
+  "errors": [
+    {
+      "error_id": 1,
+      "type": "word_order",
+      "original_segment": "去了买菜市场",
+      "corrected_segment": "去菜市场买菜",
+      "explanation_vi": "Động từ 买 (mua) phải đứng SAU địa điểm 菜市场, không phải trước. Cấu trúc: Chủ ngữ + đi + địa điểm + mục đích",
+      "grammar_point": "动补结构 — Cấu trúc động từ + bổ ngữ",
+      "severity": "major",
+      "examples": [
+        "我去超市买水果了 (Tôi đã đi siêu thị mua hoa quả)",
+        "他去图书馆借书 (Anh ấy đến thư viện mượn sách)"
+      ]
+    }
+  ],
+  "suggestions": [
+    "Có thể nói thêm: 我昨天特意去菜市场买了新鲜蔬菜 (tự nhiên hơn, có 特意 = cố ý)"
+  ],
+  "encouragement_vi": "Câu của bạn gần đúng rồi! Chỉ cần đảo lại thứ tự động từ là hoàn hảo."
+}
+
+2.4 Ví Dụ Thực Tế
+VÍ DỤ INPUT
+Người học HSK 3 viết: "我很喜欢吃的中国菜"
+Focus: grammar
+
+VÍ DỤ OUTPUT
+original: "我很喜欢吃的中国菜"
+corrected: "我很喜欢吃中国菜"
+is_correct: false, overall_score: 75
+errors[0]:
+  type: "unnecessary_particle"
+  original_segment: "吃的中国菜"
+  corrected_segment: "吃中国菜"
+  explanation_vi: "Trợ từ 的 KHÔNG dùng giữa động từ và tân ngữ trực tiếp. Chỉ dùng 的 khi bổ nghĩa cho danh từ (VD: 好吃的菜)"
+  severity: "medium"
+  examples: ["我喜欢喝咖啡", "她喜欢看电影"]
+💡 Độ chính xác của module này phụ thuộc vào temperature thấp (0.1) để đảm bảo phân tích nhất quán.
+
+  MODULE 3  
+Phân Tích Phát Âm (Pronunciation Analysis)
+AI nhận kết quả từ Google Speech API, phân tích thanh điệu và đưa phản hồi chi tiết.
+
+3.1 Luồng Xử Lý
+Module phát âm dùng pipeline 2 bước: (1) Google Cloud Speech-to-Text chuyển audio → text + confidence scores, (2) Node.js gửi kết quả lên Claude API để phân tích sâu và tạo phản hồi sư phạm.
+
+3.2 System Prompt
+SYSTEM PROMPT — Phân tích phát âm
+Bạn là chuyên gia ngữ âm tiếng Trung Phổ Thông, chuyên huấn luyện người Việt.
+Nhiệm vụ: Phân tích kết quả phát âm và đưa hướng dẫn cải thiện cụ thể.
+
+DỮ LIỆU ĐẦU VÀO:
+- Từ/câu mục tiêu: {{TARGET_TEXT}} ({{TARGET_PINYIN}})
+- Kết quả nhận diện Speech API: {{RECOGNIZED_TEXT}}
+- Confidence scores theo âm tiết: {{SYLLABLE_SCORES_JSON}}
+- Lịch sử luyện từ này: {{PRACTICE_HISTORY}} lần, điểm TB: {{AVG_SCORE}}
+
+THANG ĐIỂM THANH ĐIỆU:
+- Thanh 1 (ā): phẳng cao, không lên xuống
+- Thanh 2 (á): lên từ giữa đến cao
+- Thanh 3 (ǎ): xuống thấp rồi lên cao (hình chữ V)
+- Thanh 4 (à): xuống nhanh và mạnh từ cao
+- Thanh nhẹ: ngắn, không nhấn
+
+LƯU Ý ĐẶC BIỆT CHO NGƯỜI VIỆT:
+- Thường nhầm Thanh 2 (lên) với Thanh 3 (lên xuống lên)
+- Thanh 4 người Việt hay đọc quá ngắn
+- Âm đầu zh/ch/sh/r thường phát âm thành z/c/s
+- Âm cuối -n vs -ng hay bị nhầm
+
+OUTPUT: JSON hợp lệ, không markdown, không text ngoài JSON.
+
+3.3 Biến Động
+Biến
+Kiểu / Giá trị
+Mô tả
+{{TARGET_TEXT}}
+string
+Chữ Hán cần phát âm (VD: '你好吗')
+{{TARGET_PINYIN}}
+string
+Pinyin chuẩn (VD: 'nǐ hǎo ma')
+{{RECOGNIZED_TEXT}}
+string
+Text Google STT nhận ra được
+{{SYLLABLE_SCORES_JSON}}
+JSON array
+Mảng [{syllable, confidence, tone_detected}]
+{{PRACTICE_HISTORY}}
+integer
+Số lần đã luyện từ này trước đây
+{{AVG_SCORE}}
+float 0-100
+Điểm trung bình các lần trước
+
+3.4 Expected Response Format
+AI RESPONSE FORMAT (JSON)
+{
+  "total_score": 74,
+  "tone_score": 68,
+  "initial_score": 82,
+  "final_score": 79,
+  "syllable_analysis": [
+    {
+      "syllable": "nǐ",
+      "hanzi": "你",
+      "tone_target": 3,
+      "tone_detected": 2,
+      "score": 55,
+      "feedback_vi": "Thanh 3 cần xuống THẤP trước rồi mới lên. Bạn đang đọc lên thẳng như thanh 2.",
+      "tip_vi": "Thử nghĩ âm 'Ừ...' xuống thật thấp rồi mới hỏi lên: nǐ"
+    },
+    {
+      "syllable": "hǎo",
+      "hanzi": "好",
+      "tone_target": 3,
+      "tone_detected": 3,
+      "score": 88,
+      "feedback_vi": "Thanh 3 rất tốt!",
+      "tip_vi": null
+    }
+  ],
+  "common_mistakes_vi": [
+    "Hai thanh 3 liên tiếp: 'nǐ hǎo' thực tế đọc là 'ní hǎo' (thanh đầu đổi thành thanh 2)"
+  ],
+  "drill_suggestion": {
+    "type": "tone_pair",
+    "words": ["你 (nǐ) vs 你 (ní)", "买 (mǎi) vs 卖 (mài)"],
+    "reason_vi": "Luyện thêm cặp thanh 2-3 để phân biệt rõ hơn"
+  },
+  "encouragement_vi": "Âm đầu 'n' và 'h' của bạn rất chuẩn! Chỉ cần chú ý thanh điệu hơn."
+}
+
+  MODULE 4  
+Gợi Ý Học Tập Cá Nhân Hóa (Personalized Learning)
+AI phân tích hành vi học tập và đề xuất kế hoạch, nội dung phù hợp từng người dùng.
+
+4.1 System Prompt
+SYSTEM PROMPT — Gợi ý học tập
+Bạn là cố vấn học tập tiếng Trung thông minh cho người Việt.
+Dựa trên dữ liệu học tập, đưa ra gợi ý cá nhân hóa THIẾT THỰC và CỤ THỂ.
+
+THÔNG TIN NGƯỜI HỌC:
+- Tên: {{USER_NAME}}
+- Trình độ hiện tại: HSK {{HSK_LEVEL}} ({{VOCAB_KNOWN}} từ đã nhớ / {{VOCAB_TOTAL}} từ)
+- Streak hiện tại: {{CURRENT_STREAK}} ngày
+- Mục tiêu hàng ngày: {{DAILY_GOAL}} phút
+- Thời gian học trung bình/ngày: {{AVG_STUDY_TIME}} phút
+- Điểm yếu nhất: {{WEAKEST_AREAS_JSON}}
+- Điểm mạnh: {{STRONGEST_AREAS_JSON}}
+- Lịch sử 7 ngày: {{WEEKLY_ACTIVITY_JSON}}
+
+NHIỆM VỤ:
+Dựa trên dữ liệu trên, tạo:
+1. Nhận xét ngắn về tiến trình (励志 nhưng thực tế)
+2. Kế hoạch học cho NGÀY MAI (cụ thể từng module, bao nhiêu phút)
+3. Top 3 từ vựng ưu tiên ôn tập (dựa SRS due + điểm yếu)
+4. 1 mẹo học cụ thể phù hợp điểm yếu của người dùng này
+5. Cảnh báo nếu có nguy cơ mất streak
+
+OUTPUT: JSON hợp lệ, không markdown, không text ngoài JSON.
+
+4.2 Biến Động
+Biến
+Kiểu / Giá trị
+Mô tả
+{{USER_NAME}}
+string
+Tên hiển thị của người dùng
+{{HSK_LEVEL}}
+1-6
+Cấp độ hiện tại
+{{VOCAB_KNOWN}}
+integer
+Số từ đã đạt trạng thái 'thuộc'
+{{VOCAB_TOTAL}}
+integer
+Tổng từ trong cấp độ hiện tại
+{{CURRENT_STREAK}}
+integer
+Chuỗi ngày học liên tiếp
+{{DAILY_GOAL}}
+integer (phút)
+Mục tiêu thời gian tự đặt
+{{AVG_STUDY_TIME}}
+float (phút)
+Trung bình thực tế 30 ngày
+{{WEAKEST_AREAS_JSON}}
+JSON array
+[{area, score, details}] — từ analytics
+{{WEEKLY_ACTIVITY_JSON}}
+JSON array
+[{date, minutes, xp, modules}] 7 ngày qua
+
+4.3 Expected Response Format
+AI RESPONSE FORMAT (JSON)
+{
+  "progress_comment_vi": "Tuần này bạn học đều hơn tuần trước rất nhiều! Streak 12 ngày là kỷ lục mới của bạn.",
+  "tomorrow_plan": {
+    "total_minutes": 25,
+    "modules": [
+      { "module": "flashcard_srs", "minutes": 10,
+        "reason_vi": "Có 23 thẻ đến hạn ôn, cần làm trước khi quên" },
+      { "module": "pronunciation", "minutes": 8,
+        "reason_vi": "Thanh 3 là điểm yếu nhất tuần qua, cần luyện thêm" },
+      { "module": "conversation", "minutes": 7,
+        "scenario": "restaurant",
+        "reason_vi": "Chưa thử kịch bản nhà hàng, phù hợp level hiện tại" }
+    ]
+  },
+  "priority_vocab": [
+    { "hanzi": "虽然", "pinyin": "suīrán", "meaning_vi": "mặc dù",
+      "reason_vi": "Đã sai 4 lần trong 7 ngày qua" },
+    { "hanzi": "而且", "pinyin": "érqiě", "meaning_vi": "hơn nữa",
+      "reason_vi": "Chưa ôn 8 ngày, sắp quên" },
+    { "hanzi": "虽然...但是", "pinyin": "suīrán...dànshì", "meaning_vi": "mặc dù...nhưng",
+      "reason_vi": "Cặp từ thường đi cùng, học cùng lúc hiệu quả hơn" }
+  ],
+  "study_tip_vi": "Với thanh 3 (nǐ, hǎo, wǒ...), thử hát theo giai điệu 'xuống thấp - lên cao' như kiểu hỏi bằng giọng bắc Việt Nam — rất tương đồng!",
+  "streak_alert": null
+}
+
+4.4 Trigger Gọi API
+Khi người dùng mở app lần đầu trong ngày (Daily briefing)
+Sau khi hoàn thành một session học (session summary + next step)
+Khi người dùng bấm 'Hôm nay học gì?' trong Home screen
+23:00 mỗi tối nếu người dùng chưa hoàn thành daily goal (streak warning)
+💡 Cache response trong Redis 3 giờ để tránh gọi API lặp lại khi người dùng thoát vào nhiều lần.
+
+5. Hướng Dẫn Tích Hợp Node.js
+5.1 Cấu Hình Claude API
+NODE.JS — API Configuration
+// config/claude.js
+const Anthropic = require('@anthropic-ai/sdk');
+
+const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+const MODEL_CONFIG = {
+  conversation:  { model: 'claude-sonnet-4-20250514', max_tokens: 800,  temperature: 0.7 },
+  grammar:       { model: 'claude-sonnet-4-20250514', max_tokens: 1000, temperature: 0.1 },
+  pronunciation: { model: 'claude-sonnet-4-20250514', max_tokens: 800,  temperature: 0.1 },
+  personalized:  { model: 'claude-sonnet-4-20250514', max_tokens: 1200, temperature: 0.4 },
+};
+
+async function callClaude(moduleType, systemPrompt, userMessage, history = []) {
+  const config = MODEL_CONFIG[moduleType];
+  const messages = [
+    ...history.slice(-10),  // Max 10 turns context
+    { role: 'user', content: userMessage }
+  ];
+  const response = await client.messages.create({
+    ...config,
+    system: systemPrompt,
+    messages,
+  });
+  // Parse và validate JSON response
+  const text = response.content[0].text;
+  return JSON.parse(text);
+}
+
+module.exports = { callClaude };
+
+5.2 Prompt Injection Prevention
+NODE.JS — Input Sanitization
+// utils/sanitize.js
+function sanitizeUserInput(input) {
+  if (typeof input !== 'string') return '';
+  return input
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/$/g, '&#36;')
+    .replace(/{/g, '&#123;')
+    .replace(/}/g, '&#125;')
+    .substring(0, 500);  // Hard limit 500 chars
+}
+
+function buildSystemPrompt(template, variables) {
+  // Escape tất cả variables trước khi thay thế vào template
+  const escaped = Object.fromEntries(
+    Object.entries(variables).map(([k, v]) => [k, sanitizeUserInput(String(v))])
+  );
+  return template.replace(/{{(w+)}}/g, (_, key) => escaped[key] ?? '');
+}
+
+5.3 Error Handling & Fallback
+NODE.JS — Fallback khi AI lỗi
+// services/aiService.js
+async function getCorrectionWithFallback(sentence, hskLevel) {
+  try {
+    const result = await callClaude('grammar', systemPrompt, userMsg);
+    return { source: 'ai', data: result };
+  } catch (error) {
+    if (error.status === 529 || error.status === 503) {
+      // Overloaded — dùng rule-based fallback
+      const basicCheck = await ruleBasedGrammarCheck(sentence);
+      return { source: 'fallback', data: basicCheck };
+    }
+    if (error.status === 429) {
+      // Rate limit — queue lại sau 5 giây
+      await delay(5000);
+      return getCorrectionWithFallback(sentence, hskLevel);
+    }
+    throw error;
+  }
+}
+
+
+HanHoc Prompt Design v1.0  |  Confidential  |  2025
